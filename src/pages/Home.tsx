@@ -15,6 +15,27 @@ import { GOOGLE_FONTS } from "../components/FontPicker";
 import { useProjects, type ProjectRecord } from "../hooks/useProjects";
 import { useSettings, UnitPreference } from "../hooks/useSettings";
 
+const SCALABLE_PARAMS: (keyof typeof DEFAULT_PARAMS)[] = [
+  "border_width",
+  "hour_mark_length",
+  "hour_mark_width",
+  "minute_mark_length",
+  "minute_mark_width",
+  "number_size",
+  "number_mark_gap",
+  "center_hole_diameter",
+  "mark_border_gap",
+  "hour_mark_circle_diameter",
+  "hour_mark_square_size",
+  "hour_mark_diamond_width",
+  "hour_mark_diamond_height",
+  "minute_mark_circle_diameter",
+  "minute_mark_square_size",
+  "minute_mark_diamond_width",
+  "minute_mark_diamond_height",
+];
+
+
 const DEFAULT_PARAMS = {
   diameter: 300,
   face_width: 300,
@@ -36,7 +57,7 @@ const DEFAULT_PARAMS = {
   number_font_weight: 400,
   number_font_italic: false,
   number_roman: false,
-  number_mark_gap: 16,
+  number_mark_gap: 4,
   center_hole_diameter: 8,
   cardinal_marks_only: false,
   cardinal_numbers_only: false,
@@ -84,6 +105,9 @@ export default function Home() {
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [params, setParams] = useState<Params>({ ...DEFAULT_PARAMS, number_font: defaultFont });
+  const [autoScale, setAutoScale] = useState(true);
+  const autoScaleRef = useRef(autoScale);
+  useEffect(() => { autoScaleRef.current = autoScale; }, [autoScale]);
   const [svgError, setSvgError] = useState<string | null>(null);
   const [downloadingFont, setDownloadingFont] = useState(false);
 
@@ -134,8 +158,21 @@ export default function Home() {
     if (showInitModal) return; // Wait for user choice
 
     const base: Params = { ...DEFAULT_PARAMS, number_font: defaultFontRef.current };
-    setParams(currentProject?.params ? { ...base, ...currentProject.params } : base);
-  }, [currentProject?.id, defaultFontRef.current, showInitModal]);
+    const loaded: Params = currentProject?.params ? { ...base, ...currentProject.params } : base;
+
+    if (autoScale) {
+      const dim = loaded.face_shape === "circle" ? loaded.diameter : Math.min(loaded.face_width, loaded.face_height);
+      const ratio = dim / DEFAULT_PARAMS.diameter;
+      const scaled = { ...loaded };
+      for (const key of SCALABLE_PARAMS) {
+        const dv = (DEFAULT_PARAMS as Record<string, unknown>)[key];
+        if (typeof dv === "number") (scaled as Record<string, unknown>)[key] = parseFloat((dv * ratio).toFixed(3));
+      }
+      setParams(scaled);
+    } else {
+      setParams(loaded);
+    }
+  }, [currentProject?.id, showInitModal, autoScale]);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentProjectRef = useRef(currentProject);
@@ -155,7 +192,37 @@ export default function Home() {
 
   const handleParamsChange = (partial: Partial<Params>) => {
     setParams((prev) => {
-      const next = { ...prev, ...partial };
+      let next = { ...prev, ...partial };
+
+      if (autoScaleRef.current) {
+        let newSize: number | null = null;
+        let baseSize: number | null = null;
+
+        if ("diameter" in partial && partial.diameter !== undefined) {
+          newSize = partial.diameter;
+          baseSize = DEFAULT_PARAMS.diameter;
+        } else if ("face_width" in partial && !("face_height" in partial)) {
+          newSize = partial.face_width!;
+          baseSize = DEFAULT_PARAMS.face_width;
+        } else if ("face_height" in partial && !("face_width" in partial)) {
+          newSize = partial.face_height!;
+          baseSize = DEFAULT_PARAMS.face_height;
+        } else if ("face_width" in partial && "face_height" in partial) {
+          newSize = partial.face_width!;
+          baseSize = DEFAULT_PARAMS.face_width;
+        }
+
+        if (newSize !== null && baseSize !== null && baseSize > 0) {
+          const ratio = newSize / baseSize;
+          for (const key of SCALABLE_PARAMS) {
+            const defaultVal = (DEFAULT_PARAMS as Record<string, unknown>)[key];
+            if (typeof defaultVal === "number") {
+              (next as Record<string, unknown>)[key] = parseFloat((defaultVal * ratio).toFixed(3));
+            }
+          }
+        }
+      }
+
       if (currentProjectRef.current) {
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         saveTimerRef.current = setTimeout(() => {
@@ -164,6 +231,11 @@ export default function Home() {
       }
       return next;
     });
+  };
+
+  const handleAutoScaleChange = (enabled: boolean) => {
+    setAutoScale(enabled);
+    autoScaleRef.current = enabled;
   };
 
   const handleUnitPreferenceChange = (unit: UnitPreference) => {
@@ -379,6 +451,8 @@ export default function Home() {
           currentProject={currentProject}
           unitPreference={unitPreference}
           onSetUnitPreference={handleUnitPreferenceChange}
+          autoScale={autoScale}
+          onAutoScaleChange={handleAutoScaleChange}
         />
       </CollapsiblePanel>
 

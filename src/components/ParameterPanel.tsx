@@ -21,6 +21,8 @@ interface ParameterPanelProps {
   currentProject: any;
   unitPreference: UnitPreference;
   onSetUnitPreference: (unit: UnitPreference) => void;
+  autoScale: boolean;
+  onAutoScaleChange: (v: boolean) => void;
 }
 
 const ParameterPanel: FC<ParameterPanelProps> = ({
@@ -29,6 +31,8 @@ const ParameterPanel: FC<ParameterPanelProps> = ({
   currentProject,
   unitPreference,
   onSetUnitPreference,
+  autoScale,
+  onAutoScaleChange,
 }) => {
   const [lockDimensions, setLockDimensions] = useState(true);
 
@@ -76,12 +80,17 @@ const ParameterPanel: FC<ParameterPanelProps> = ({
       {/* Clock Face */}
       <div className="flex flex-col gap-y-2">
         <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Clock Face</h3>
+        <BooleanToggle
+          label="Auto Scale Elements"
+          value={autoScale}
+          onChange={onAutoScaleChange}
+        />
         {params.face_shape === "circle" ? (
           <UnitInputRange
             label="Diameter"
             value={params.diameter}
             onChange={(v) => onChange({ diameter: v })}
-            minMm={100} maxMm={1000} stepMm={10}
+            minMm={10} maxMm={1000} stepMm={5}
             unit={unitPreference}
           />
         ) : (
@@ -98,14 +107,14 @@ const ParameterPanel: FC<ParameterPanelProps> = ({
               label="Width"
               value={params.face_width}
               onChange={(v) => onChange(lockDimensions ? { face_width: v, face_height: v } : { face_width: v })}
-              minMm={100} maxMm={1000} stepMm={10}
+              minMm={10} maxMm={1000} stepMm={5}
               unit={unitPreference}
             />
             <UnitInputRange
               label="Height"
               value={params.face_height}
               onChange={(v) => onChange(lockDimensions ? { face_width: v, face_height: v } : { face_height: v })}
-              minMm={100} maxMm={1000} stepMm={10}
+              minMm={10} maxMm={1000} stepMm={5}
               unit={unitPreference}
             />
           </>

@@ -137,12 +137,12 @@ export function generateSvg(params: SvgParams): string {
   const innerRadius = Math.min(svgWidth, svgHeight) / 2 - borderWidth;
   const markOuterRadius = innerRadius - markBorderGap;
 
-  const minNumRadius = centerHoleDiameter / 2 + numberSize / 2 + 4;
-  // Only auto-shrink marks when gap is positive (user-set gap is honored; negatives allow overlap)
+  const minNumRadius = centerHoleDiameter / 2 + numberSize / 2 + innerRadius * 0.025;
+  // numberMarkGap = visual gap between glyph edge and mark edge, so subtract numberSize/2 for text center
   const effectiveHourMarkLength = showNumbers && numberMarkGap >= 0
-    ? Math.max(1, Math.min(hourMarkLength, markOuterRadius - minNumRadius - numberMarkGap))
+    ? Math.max(0, Math.min(hourMarkLength, markOuterRadius - minNumRadius - numberMarkGap - numberSize / 2))
     : hourMarkLength;
-  const numRadius = markOuterRadius - effectiveHourMarkLength - numberMarkGap;
+  const numRadius = Math.max(minNumRadius, markOuterRadius - effectiveHourMarkLength - numberMarkGap - numberSize / 2);
 
   const faceEls: string[] = [];
   const minuteMarkEls: string[] = [];
@@ -248,5 +248,7 @@ export function generateSvg(params: SvgParams): string {
   const widthAttr = unitPref === "in" ? `${(svgWidth / MM_PER_INCH).toFixed(4)}in` : `${svgWidth}mm`;
   const heightAttr = unitPref === "in" ? `${(svgHeight / MM_PER_INCH).toFixed(4)}in` : `${svgHeight}mm`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:document-units="${unitPref}" width="${widthAttr}" height="${heightAttr}" viewBox="0 0 ${svgWidth} ${svgHeight}">\n${groups.join("\n")}\n</svg>`;
+  // Small padding prevents stroke antialiasing from being clipped at viewport edge
+  const vp = 0.5;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:document-units="${unitPref}" width="${widthAttr}" height="${heightAttr}" viewBox="${-vp} ${-vp} ${svgWidth + vp * 2} ${svgHeight + vp * 2}">\n${groups.join("\n")}\n</svg>`;
 }
